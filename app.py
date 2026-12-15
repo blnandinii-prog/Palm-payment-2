@@ -28,3 +28,8 @@ SECRET_KEY = "college-palm-vein-secret-key"
 HOST = "0.0.0.0"
 PORT = 5000
 JOB_TIMEOUT_SECONDS = 60                # Scans automatically expire after 60 seconds
+import os
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
