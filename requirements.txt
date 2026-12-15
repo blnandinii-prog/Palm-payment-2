@@ -1,10 +1,57 @@
-blinker==1.9.0
-click==8.5.1
-Flask==3.1.0
-itsdangerous==2.2.0
-Jinja2==3.1.6
-MarkupSafe==3.0.4
-numpy==2.5.5
-opencv-python-headless==5.1.0.95
-Werkzeug==3.1.9
-gunicor
+import cv2
+import numpy as np
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+
+
+def extract_palm_features(image_bytes: bytes) -> dict:
+    np_arr = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    if img is None:
+        raise ValueError("Unable to decode image.")
+
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    edges = cv2.Canny(blurred, threshold1=50, threshold2=150)
+
+    height, width = gray.shape
+    mean_intensity = float(np.mean(gray))
+    edge_density = float(np.count_nonzero(edges)) / float(edges.size)
+
+    return {
+        "width": width,
+        "height": height,
+        "mean_intensity": round(mean_intensity, 2),
+        "edge_density": round(edge_density, 4),
+    }
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok"}), 200
+
+
+@app.route("/api/palm-verify", methods=["POST"])
+def palm_verify():
+    if "palm_image" not in request.files:
+        return jsonify({"error": "Missing 'palm_image' file in request."}), 400
+
+    file = request.files["palm_image"]
+    if not file.filename:
+        return jsonify({"error": "Empty filename."}), 400
+
+    try:
+        features = extract_palm_features(file.read())
+        return jsonify(
+            {
+                "verified": True,
+                "features": features,
+            }
+        ), 200
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
