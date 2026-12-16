@@ -14,3 +14,61 @@
     <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PalmPay — Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="nav-bar">
+    <strong id="welcomeUser">PalmPay Wallet</strong>
+    <div>
+      <a href="/scan">Palm Scan</a>
+      <a href="/login">Logout</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="balance-card">
+      <span>AVAILABLE BALANCE</span>
+      <h2 id="walletBalance">₹12,500.00</h2>
+    </div>
+
+    <div class="form-group">
+      <label for="merchantName">Merchant / Recipient</label>
+      <input type="text" id="merchantName" value="Campus Cafe" />
+    </div>
+
+    <div class="form-group">
+      <label for="payAmount">Amount (₹)</label>
+      <input type="number" id="payAmount" value="250" min="1" />
+    </div>
+
+    <button id="proceedBtn">Verify Palm & Pay</button>
+  </div>
+
+  <script>
+    const savedUser = localStorage.getItem("palmpay_user");
+    if (savedUser) {
+      document.getElementById("welcomeUser").textContent = savedUser;
+    }
+
+    const savedBalance = localStorage.getItem("palmpay_balance");
+    if (savedBalance) {
+      document.getElementById("walletBalance").textContent =
+        "₹" + Number(savedBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+    }
+
+    document.getElementById("proceedBtn").addEventListener("click", () => {
+      const merchant = document.getElementById("merchantName").value.trim() || "Merchant";
+      const amount = document.getElementById("payAmount").value || "250";
+      localStorage.setItem("pending_merchant", merchant);
+      localStorage.setItem("pending_amount", amount);
+      window.location.href = "/scan";
+    });
+  </script>
+</body>
+</html>
