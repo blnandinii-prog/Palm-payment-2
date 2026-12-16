@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PalmPay — Biometric Scan</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="nav-bar">
+    <strong>Biometric Terminal</strong>
+    <div>
+      <a href="/dashboard">← Dashboard</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1>Palm Vein Scan</h1>
+    <p class="subtitle" id="paymentSummary">Authorizing payment...</p>
+
+    <div class="scanner-box">
+      <label for="palmInput" style="color: #f3f4f6; font-weight: 600; cursor: pointer;">
+        Upload or Capture Palm Image
+      </label>
+      <input type="file" id="palmInput" accept="image/*" style="margin-top: 0.75rem;" />
+      <img id="preview" class="preview-img" alt="Palm preview" />
+    </div>
+
+    <button id="scanBtn">Scan & Authorize Payment</button>
+
+    <div id="statusBox" class="status-box"></div>
+  </div>
+
+  <script>
+    const merchant = localStorage.getItem("pending_merchant") || "Campus Cafe";
+    const amount = Number(localStorage.getItem("pending_amount") || 250);
+    document.getElementById("paymentSummary").textContent =
+      `Paying ₹${amount.toFixed(2)} to ${merchant}`;
+
+    const palmInput = document.getElementById("palmInput");
+    const preview = document.getElementById("preview");
+    const statusBox = document.getElementById("statusBox");
+
+    palmInput.addEventListener("change", () => {
+      const file = palmInput.files[0];
+      if (!file) return;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+    });
+
+    document.getElementById("scanBtn").addEventListener("click", async () => {
+      const file = palmInput.files[0];
+      statusBox.style.display = "block";
+
+      if (!file) {
+        statusBox.className = "status-box status-error";
+        statusBox.textContent = "Please select a palm image before scanning.";
+        return;
+      }
+
+      statusBox.className = "status-box";
+      statusBox.textContent = "Extracting vein & ridge features...";
+
+      const formData = new FormData();
+      formData.append("palm_image", file);
+
+      try {
+        const response = await fetch("/api/palm-verify", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.verified) {
+          throw new Error(data.error || "Palm verification failed.");
+        }
+
+        const currentBalance = Number(localStorage.getItem("palmpay_balance") || 12500);
+        const updatedBalance = Math.max(0, currentBalance - amount);
+        localStorage.setItem("palmpay_balance", updatedBalance);
+
+        statusBox.className = "status-box status-success";
+        statusBox.innerHTML = `
+          <strong>Payment Authorized!</strong><br/>
+          Paid ₹${amount.toFixed(2)} to ${merchant}.<br/>
+          <small>Edge density: ${data.features.edge_density} | Intensity: ${data.features.mean_intensity}</small>
+        `;
+      } catch (err) {
+        statusBox.className = "status-box status-error";
+        statusBox.textContent = "Error: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
